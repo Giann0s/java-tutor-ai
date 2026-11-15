@@ -1,6 +1,8 @@
 import './QuestionCard.css';
 import ReactMarkdown from 'react-markdown';
 import { formatPromptText, formatJavaCode } from '../utils/formatters';
+import { Editor } from '@monaco-editor/react';
+import { useRef } from 'react';
 
 export function QuestionCard({
     question,
@@ -12,9 +14,23 @@ export function QuestionCard({
     questionResult,
     isProfessorView = false
 }) {
+    const fileInputRef = useRef(null);
 
     const isMcq = question.question_type === 'mcq';
     const rawPrompt = isMcq ? question.content.text : question.content.description;
+
+    // Reades the java file and updates the state
+    const handleFileUpload = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const fileContent = event.target.result;
+            onAnswerChange(question.id, fileContent);
+        };
+        reader.readAsText(file);
+    };
 
     return (
         <div className="question-card">
@@ -61,25 +77,59 @@ export function QuestionCard({
                 </div>
             ) : (
                 !isProfessorView ? (
-                    <textarea
-                        className="code-textarea"
-                        value={userAnswer}
-                        onChange={(e) => onAnswerChange(question.id, e.target.value)}
-                        placeholder="// Γράψτε τον κώδικα Java έδω..."
-                        disabled={hasSolved || isSubmitting}
-                        rows={12}
-                        spellCheck="false"
-                    />
-                ) : (
-            question.content.starting_code && (
-            <div className="solution-box">
-                <strong>Αρχικός Κώδικας</strong>
-                <pre className="reference-code">{formatJavaCode(question.content.starting_code)}</pre>
-            </div>
-            )
+                    <div className="code-answer-section">
+                        {!hasSolved && (
+                            <div className="file-upload-container">
+                                <div className="file-upload-row">
+                                    <label className="file-upload-label">
+                                        Ανεβάστε αρχείο java:
+                                    </label>
 
-            )
-                
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept=".java,.txt"
+                                        onChange={handleFileUpload}
+                                        disabled={isSubmitting}
+                                        className="file-upload-input"
+                                    />
+                                </div>
+                                <p className="file-upload-help">Ή επεξεργαστείτε τον κώδικα απευθείας παρακάτω:</p>
+                            </div>
+                        )}
+
+                        <div className="editor-wrapper">
+                            <Editor
+                                height="350px"
+                                defaultLanguage="java"
+                                theme="vs-dark"
+                                value={userAnswer}
+                                onChange={(value) => {
+                                    onAnswerChange(question.id, value || "")
+                                    if (fileInputRef.current) {
+                                        fileInputRef.current.value = null;
+                                    }
+                                } }
+                                options={{
+                                    readOnly: hasSolved || isSubmitting,
+                                    minimap: { enabled: false },
+                                    fontSize: 14,
+                                    scrollBeyondLastLine: false,
+                                    wordWrap: 'on'
+                                }}
+                            />
+                        </div>
+                    </div>
+                ) : (
+                    question.content.starting_code && (
+                        <div className="solution-box">
+                            <strong>Αρχικός Κώδικας</strong>
+                            <pre className="reference-code">{formatJavaCode(question.content.starting_code)}</pre>
+                        </div>
+                    )
+
+                )
+
             )}
 
             {questionResult && (
