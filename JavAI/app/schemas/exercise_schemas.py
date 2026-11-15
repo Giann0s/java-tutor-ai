@@ -14,23 +14,6 @@ class MCQGeneration(BaseModel):
     explanation: str
 
 
-# class LLMChoice(BaseModel):
-#     text: str = Field(description="Το κείμενο της επιλογής")
-#     is_correct: bool = Field(description="True αν είναι η σωστή απάντηση, False αν είναι λάθος")
-#
-#
-# class LLMMCQQuestion(BaseModel):
-#     content: str = Field(description="Η εκφώνηση της ερώτησης")
-#     explanation: str = Field(
-#         description="Εξήγηση γιατί αυτή η απάντηση είναι η σωστή. Αυτό θα κρύβεται από τον φοιτητή μέχρι να απαντήσει.")
-#     points: float = Field(description="Οι πόντοι που δίνει αυτή η ερώτηση")
-#     choices: List[LLMChoice] = Field(description="Λίστα με 4 επιλογές (ακριβώς 1 πρέπει να είναι σωστή)")
-#
-#
-# class LLMMCQExercise(BaseModel):
-#     questions: List[LLMMCQQuestion] = Field(description="Λίστα με τις ερωτήσεις του τεστ")
-
-
 class CodeGeneration(BaseModel):
     title: str
     description: str

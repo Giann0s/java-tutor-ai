@@ -54,6 +54,8 @@
 .chat-container {
     flex: 1;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(65, 65, 65) transparent;
     margin-top: 15px;
 }
 

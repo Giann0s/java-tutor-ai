@@ -8,7 +8,7 @@ from app.models.attempt import ExerciseAttempt, StudentAnswer
 from app.models.exercise import Exercise, Question, Choice
 from app.models.user import Topic, StudentMastery
 from app.schemas.exercise_schemas import CreatedExercise, ExerciseSubmission
-from app.services import llm_service
+from app.services import llm_service, student_mastery_service
 
 
 def get_target_topic(db: Session, user_id: int, requested_topic_id: Optional[int] = None):
@@ -34,7 +34,8 @@ def generate_code_exercise(db: Session, user_id: int, topic_id: Optional[int] = 
     if not target_topic:
         return None
 
-    llm_exercise_data = llm_service.create_code_exercise(target_topic.name, target_topic.description)
+    difficulty = student_mastery_service.get_difficulty_for_topic(db, user_id, target_topic.id)
+    llm_exercise_data = llm_service.create_code_exercise(target_topic.name, target_topic.description, difficulty)
 
     new_exercise = Exercise(
         title=llm_exercise_data.title,
@@ -82,7 +83,8 @@ def generate_mcq_exercise(db: Session, user_id: int, topic_id: Optional[int] = N
     if not target_topic:
         return None
 
-    llm_mcq_data = llm_service.create_mcq_exercise(target_topic.name, target_topic.description)
+    difficulty = student_mastery_service.get_difficulty_for_topic(db, user_id, target_topic.id)
+    llm_mcq_data = llm_service.create_mcq_exercise(target_topic.name, target_topic.description, difficulty)
 
     new_exercise = Exercise(
         title=f"Multiple Choice - {target_topic.name}",
@@ -97,7 +99,8 @@ def generate_mcq_exercise(db: Session, user_id: int, topic_id: Optional[int] = N
 
     question_content_dict = {
         "text": llm_mcq_data.question_text,
-        "explanation": llm_mcq_data.explanation
+        "explanation": llm_mcq_data.explanation,
+        "difficulty": difficulty
     }
 
     new_question = Question(
@@ -138,6 +141,7 @@ def generate_mcq_exercise(db: Session, user_id: int, topic_id: Optional[int] = N
 
     safe_data.pop("correct_option", None)
     safe_data.pop("explanation", None)
+    safe_data["difficulty"] = difficulty
 
     return CreatedExercise(
         exercise_id=new_exercise.id,

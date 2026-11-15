@@ -1,7 +1,33 @@
+from typing import Optional
+
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.attempt import ExerciseAttempt, StudentAnswer
 from app.models.user import StudentMastery, MasteryLog
+
+# Όρια mastery για την επιλογή δυσκολίας στις ασκήσεις που δημιουργεί ο φοιτητής
+EASY_MAX_MASTERY = 0.4
+MEDIUM_MAX_MASTERY = 0.75
+
+
+def mastery_to_difficulty(mastery_level: Optional[float]) -> str:
+    if mastery_level is None:
+        return "EASY"
+    if mastery_level < EASY_MAX_MASTERY:
+        return "EASY"
+    if mastery_level < MEDIUM_MAX_MASTERY:
+        return "MEDIUM"
+    return "HARD"
+
+
+def get_difficulty_for_topic(db: Session, user_id: int, topic_id: int) -> str:
+    student_mastery = db.query(StudentMastery).filter(
+        StudentMastery.user_id == user_id,
+        StudentMastery.topic_id == topic_id
+    ).first()
+
+    mastery_level = student_mastery.mastery_level if student_mastery else None
+    return mastery_to_difficulty(mastery_level)
 
 
 # Υπολογίζει mastery με βάση τις επιδόσεις του φοιτητή στις ασκήσεις
