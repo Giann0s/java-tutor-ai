@@ -11,6 +11,9 @@ from app.schemas.exercise_schemas import CodeGeneration, MCQGeneration, Exercise
 
 client = genai.Client(api_key=settings.gemini_api_key)
 
+# Timeout για τα μηνύματα σε περίπτωση που κάποιο αίτημα κολλήσει
+CHAT_TIMEOUT_MS = 60_000
+
 
 def llm_chat(new_message: str, db_messages: list[Message], dynamic_topics: str):
     # Βασικές οδηγίες για το πως να συμπεριφέρεται το μοντέλο και για τον ρόλο του.
@@ -63,7 +66,8 @@ def llm_chat(new_message: str, db_messages: list[Message], dynamic_topics: str):
                 system_instruction=tutor_instructions,
                 temperature=0.3,
                 response_mime_type="application/json",  # To LLM επιστρέφει JSON.
-                response_schema=LLMOutput
+                response_schema=LLMOutput,
+                http_options=types.HttpOptions(timeout=CHAT_TIMEOUT_MS)
             )
         )
     except Exception as e:
@@ -290,7 +294,8 @@ def llm_chat_professor(new_message: str, db_messages: list[Message]):
                 system_instruction=instructions,
                 temperature=0.3,
                 response_mime_type='application/json',
-                response_schema=LLMOutput
+                response_schema=LLMOutput,
+                http_options=types.HttpOptions(timeout=CHAT_TIMEOUT_MS)
             )
         )
     except Exception as e:

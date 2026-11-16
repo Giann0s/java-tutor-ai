@@ -1,10 +1,14 @@
 import './Home.css';
 import { Sidebar } from '../../components/Sidebar.jsx';
 import { ChatMessage } from '../../components/ChatMessage.jsx';
-import { useContext, useEffect, useState, useRef } from 'react';
+import { ErrorToast } from '../../components/ErrorToast.jsx';
+import { useContext, useEffect, useState, useRef, useCallback } from 'react';
 import api from '../../api/axiosConfig.js';
 import AuthContext from '../../context/AuthContext.jsx';
 import { formatTime } from '../../utils/formatTime.js';
+
+// Max time to wait for the AI's answer before giving up.
+const CHAT_REQUEST_TIMEOUT_MS = 75000;
 
 export function Home() {
     const { token, isProfessor } = useContext(AuthContext);
@@ -15,6 +19,9 @@ export function Home() {
     const [messages, setMessages] = useState([]);
     const [inputValue, setInputValue] = useState("");
     const [isSending, setIsSending] = useState(false); // for preventing new messages while the AI is answering
+    const [chatError, setChatError] = useState(null); 
+
+    const clearChatError = useCallback(() => setChatError(null), []);
 
     //GET all conversations
     useEffect(() => {
@@ -85,7 +92,7 @@ export function Home() {
             }
 
             const endpoint = isProfessor ? '/chat/professor' : '/chat/';
-            const response = await api.post(endpoint, payload);
+            const response = await api.post(endpoint, payload, { timeout: CHAT_REQUEST_TIMEOUT_MS });
             const modelMsg = {
                 id: crypto.randomUUID(),
                 sender_role: "model",
@@ -104,6 +111,21 @@ export function Home() {
             }
         } catch (error) {
             console.error("Σφάλμα κατά την αποστολή: ", error);
+
+            setMessages((prev) => prev.filter((msg) => msg.id !== tempUserMsg.id));
+            setInputValue((current) => current || userText);
+
+            let errorText;
+            if (error.code === 'ECONNABORTED') {
+                errorText = "Το AI άργησε πολύ να απαντήσει. Παρακαλώ δοκιμάστε ξανά.";
+            } else if (!error.response) {
+                errorText = "Δεν υπάρχει σύνδεση με τον server. Παρακαλώ δοκιμάστε ξανά.";
+            } else if (error.response.status === 503) {
+                errorText = "Το AI είναι απασχολημένο αυτή τη στιγμή και δεν μπορεί να απαντήσει. Παρακαλώ δοκιμάστε ξανά σε λίγο.";
+            } else {
+                errorText = error.response.data?.detail || "Παρουσιάστηκε σφάλμα κατά την αποστολή του μηνύματος.";
+            }
+            setChatError({ id: crypto.randomUUID(), text: errorText });
         } finally {
             setIsSending(false);
         }
@@ -173,6 +195,13 @@ export function Home() {
                     </button>
                 </div>
             </main>
+
+            <ErrorToast
+                key={chatError?.id}
+                message={chatError?.text}
+                onClose={clearChatError}
+                duration={5000}
+            />
         </div>
     )
 

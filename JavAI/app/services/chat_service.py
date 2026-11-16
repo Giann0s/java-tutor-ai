@@ -64,6 +64,12 @@ def process_chat_message(db: Session, user_id: int, conversation_id: int, user_t
             )
     except Exception as e:
         logging.error(f"LLM Error: {str(e)}")
+        # Αφαιρούμε το μήνυμα του χρήστη (και τη νέα συζήτηση αν δημιουργήθηκε τώρα)
+        # για να μην μείνει απλά ένα μήνυμα χωρίς απάντηση
+        db.delete(user_message)
+        if conversation_id == 0:
+            db.delete(conversation)
+        db.commit()
         return False
 
     ai_message = Message(
