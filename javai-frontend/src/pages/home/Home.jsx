@@ -19,7 +19,7 @@ export function Home() {
     const [messages, setMessages] = useState([]);
     const [inputValue, setInputValue] = useState("");
     const [isSending, setIsSending] = useState(false); // for preventing new messages while the AI is answering
-    const [chatError, setChatError] = useState(null); 
+    const [chatError, setChatError] = useState(null);
 
     const clearChatError = useCallback(() => setChatError(null), []);
 
@@ -123,7 +123,8 @@ export function Home() {
             } else if (error.response.status === 503) {
                 errorText = "Το AI είναι απασχολημένο αυτή τη στιγμή και δεν μπορεί να απαντήσει. Παρακαλώ δοκιμάστε ξανά σε λίγο.";
             } else {
-                errorText = error.response.data?.detail || "Παρουσιάστηκε σφάλμα κατά την αποστολή του μηνύματος.";
+                const detail = error.response.data?.detail;
+                errorText = typeof detail === 'string' ? detail : "Παρουσιάστηκε σφάλμα κατά την αποστολή του μηνύματος.";
             }
             setChatError({ id: crypto.randomUUID(), text: errorText });
         } finally {
@@ -180,7 +181,7 @@ export function Home() {
                         onChange={(e) => setInputValue(e.target.value)}
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' && !e.shiftKey) {
-                                e.preventDefault(); 
+                                e.preventDefault();
                                 handleSendMessage();
                             }
                         }}

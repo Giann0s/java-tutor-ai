@@ -7,6 +7,7 @@ import { NewExerciseModal } from '../../components/NewExerciseModal';
 import { QuestionCard } from '../../components/QuestionCard';
 import { formatJavaCode } from '../../utils/formatters';
 import { TopicsModal } from '../../components/TopicsModal';
+import { ErrorToast } from '../../components/ErrorToast';
 
 export function Exercise() {
     const { token, isProfessor } = useContext(AuthContext);
@@ -26,6 +27,10 @@ export function Exercise() {
     const [userAnswers, setUserAnswers] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submissionResult, setSubmissionResult] = useState(null);
+
+    const [exerciseError, setExerciseError] = useState(null);
+
+    const clearExerciseError = useCallback(() => setExerciseError(null), []);
 
     // Fetch exercise history and topics
     useEffect(() => {
@@ -101,7 +106,18 @@ export function Exercise() {
             setIsModalOpen(false);
         } catch (error) {
             console.error("Σφάλμα κατά την δημιουργία άσκησης: ", error);
-            alert("Παρουσιάστηκε σφάλμα κατά την δημιουργία της άσκησης.");
+
+            let errorText;
+            if (!error.response) {
+                errorText = "Δεν υπάρχει σύνδεση με τον server. Παρακαλώ δοκιμάστε ξανά.";
+            } else if (error.response.status === 503) {
+                errorText = "Το AI είναι απασχολημένο αυτή τη στιγμή και δεν μπορεί να δημιουργήσει άσκηση. Παρακαλώ δοκιμάστε ξανά σε λίγο.";
+            } else {
+                const detail = error.response.data?.detail;
+                errorText = typeof detail === 'string' ? detail : "Παρουσιάστηκε σφάλμα κατά την δημιουργία της άσκησης.";
+            }
+
+            setExerciseError({ id: crypto.randomUUID(), text: errorText });
         } finally {
             setIsGenerating(false);
         }
@@ -122,7 +138,8 @@ export function Exercise() {
             (q) => !userAnswers[q.id] || userAnswers[q.id].trim() === ""
         );
         if (unanswered) {
-            alert("Παρακαλώ απαντήστε σε όλα τα ερωτήματα πριν την υποβολή.")
+            const errorText = "Παρακαλώ απαντήστε σε όλα τα ερωτήματα πριν την υποβολή.";
+            setExerciseError({ id: crypto.randomUUID(), text: errorText });
             return;
         }
 
@@ -141,7 +158,18 @@ export function Exercise() {
             await fetchExerciseDetails(currentExercise.id);
         } catch (error) {
             console.error("Σφάλμα κατά την υποβολή: ", error);
-            alert(error.response?.data?.detail || "Σφάλμα κατά την υποβολή της άσκησης.");
+
+            let errorText;
+            if (!error.response) {
+                errorText = "Δεν υπάρχει σύνδεση με τον server. Παρακαλώ δοκιμάστε ξανά.";
+            } else if (error.response.status === 503) {
+                errorText = "Το AI είναι απασχολημένο αυτή τη στιγμή και δεν μπορεί να αξιολογήσει την άσκηση. Παρακαλώ δοκιμάστε ξανά σε λίγο.";
+            } else {
+                const detail = error.response.data?.detail;
+                errorText = typeof detail === 'string' ? detail : "Σφάλμα κατά την υποβολή της άσκησης.";
+            }
+
+            setExerciseError({ id: crypto.randomUUID(), text: errorText });
         } finally {
             setIsSubmitting(false);
         }
@@ -238,6 +266,13 @@ export function Exercise() {
                     setTopics={setTopics}
                 />
             )}
+
+            <ErrorToast
+                key={exerciseError?.id}
+                message={exerciseError?.text}
+                onClose={clearExerciseError}
+                duration={5000}
+            />
         </div>
     );
 }
