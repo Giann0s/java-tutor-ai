@@ -51,6 +51,7 @@ class QuestionDetail(BaseModel):
     content: dict
     points: int
     correct_answer: Optional[str] = None
+    submitted_answer: Optional[str] = None
     choices: List[ChoiceDetail] = []
 
 
@@ -59,6 +60,7 @@ class FullExerciseResponse(BaseModel):
     title: str
     keywords: Optional[str]
     has_solved: bool
+    total_score: Optional[float] = None
     questions: List[QuestionDetail]
 
 

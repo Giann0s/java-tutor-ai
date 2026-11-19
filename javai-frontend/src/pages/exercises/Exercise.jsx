@@ -208,11 +208,15 @@ export function Exercise() {
                             )}
                         </div>
 
-                        {submissionResult && (
+                        {submissionResult ? (
                             <div className="score-banner">
                                 <strong>{submissionResult.message}</strong> — Βαθμολογία: {submissionResult.total_score}
                             </div>
-                        )}
+                        ) : (!isProfessor && currentExercise.has_solved && currentExercise.total_score != null && (
+                            <div className="score-banner">
+                                <strong>Βαθμολογία:</strong> {currentExercise.total_score}
+                            </div>
+                        ))}
 
                         <div className="questions-list">
                             {currentExercise.questions.map((q, index) => {
@@ -228,7 +232,7 @@ export function Exercise() {
                                         hasSolved={isProfessor || currentExercise.has_solved}
                                         isSubmitting={isSubmitting}
                                         questionResult={qResult}
-                                        isProfessor={isProfessor}
+                                        isProfessorView={isProfessor}
                                     />
                                 );
                             })}

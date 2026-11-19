@@ -19,7 +19,11 @@ export function QuestionCard({
     const isMcq = question.question_type === 'mcq';
     const rawPrompt = isMcq ? question.content.text : question.content.description;
 
-    // Reades the java file and updates the state
+    const displayedAnswer = hasSolved && question.submitted_answer != null
+        ? String(question.submitted_answer)
+        : userAnswer;
+
+    // Reads the java file and updates the state
     const handleFileUpload = (e) => {
         const file = e.target.files[0];
         if (!file) return;
@@ -54,7 +58,7 @@ export function QuestionCard({
             {isMcq ? (
                 <div className="mcq-choices">
                     {question.choices.map((choice) => {
-                        const isSelected = userAnswer === String(choice.id);
+                        const isSelected = displayedAnswer === String(choice.id);
 
                         let statusClass = "";
                         if (hasSolved) {
@@ -77,26 +81,25 @@ export function QuestionCard({
                 </div>
             ) : (
                 !isProfessorView ? (
+                    !hasSolved && (
                     <div className="code-answer-section">
-                        {!hasSolved && (
-                            <div className="file-upload-container">
-                                <div className="file-upload-row">
-                                    <label className="file-upload-label">
-                                        Ανεβάστε αρχείο java:
-                                    </label>
+                        <div className="file-upload-container">
+                            <div className="file-upload-row">
+                                <label className="file-upload-label">
+                                    Ανεβάστε αρχείο java:
+                                </label>
 
-                                    <input
-                                        ref={fileInputRef}
-                                        type="file"
-                                        accept=".java,.txt"
-                                        onChange={handleFileUpload}
-                                        disabled={isSubmitting}
-                                        className="file-upload-input"
-                                    />
-                                </div>
-                                <p className="file-upload-help">Ή επεξεργαστείτε τον κώδικα απευθείας παρακάτω:</p>
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept=".java,.txt"
+                                    onChange={handleFileUpload}
+                                    disabled={isSubmitting}
+                                    className="file-upload-input"
+                                />
                             </div>
-                        )}
+                            <p className="file-upload-help">Ή επεξεργαστείτε τον κώδικα απευθείας παρακάτω:</p>
+                        </div>
 
                         <div className="editor-wrapper">
                             <Editor
@@ -111,7 +114,7 @@ export function QuestionCard({
                                     }
                                 } }
                                 options={{
-                                    readOnly: hasSolved || isSubmitting,
+                                    readOnly: isSubmitting,
                                     minimap: { enabled: false },
                                     fontSize: 14,
                                     scrollBeyondLastLine: false,
@@ -120,6 +123,7 @@ export function QuestionCard({
                             />
                         </div>
                     </div>
+                    )
                 ) : (
                     question.content.starting_code && (
                         <div className="solution-box">
@@ -130,6 +134,13 @@ export function QuestionCard({
 
                 )
 
+            )}
+
+            {!isMcq && !isProfessorView && hasSolved && displayedAnswer && (
+                <div className="solution-box">
+                    <strong>Η λύση σας:</strong>
+                    <pre className="reference-code">{displayedAnswer}</pre>
+                </div>
             )}
 
             {questionResult && (

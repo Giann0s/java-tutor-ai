@@ -180,6 +180,10 @@ def get_full_exercise(db: Session, exercise_id: int, user_id: int, is_professor:
 
     can_view_answers = has_solved or is_professor
 
+    submitted_answers = {}
+    if attempt:
+        submitted_answers = {a.question_id: a.provided_answer for a in attempt.student_answers}
+
     questions_out = []
     for q in exercise.questions:
         content_dict = json.loads(q.content) if q.content else {}
@@ -201,6 +205,7 @@ def get_full_exercise(db: Session, exercise_id: int, user_id: int, is_professor:
             "content": content_dict,
             "points": q.points,
             "correct_answer": q.correct_answer if can_view_answers else None,
+            "submitted_answer": submitted_answers.get(q.id),
             "choices": choices_out
         })
 
@@ -209,6 +214,7 @@ def get_full_exercise(db: Session, exercise_id: int, user_id: int, is_professor:
         "title": exercise.title,
         "keywords": exercise.keywords,
         "has_solved": has_solved,
+        "total_score": attempt.total_score if attempt else None,
         "questions": questions_out
     }
 
