@@ -24,6 +24,7 @@ class LLMOutput(BaseModel):
 class ConversationHistory(BaseModel):
     id: int
     title: str
+    updated_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 

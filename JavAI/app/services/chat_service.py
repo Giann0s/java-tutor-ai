@@ -15,7 +15,8 @@ def process_chat_message(db: Session, user_id: int, conversation_id: int, user_t
         conversation = Conversation(
             title=dynamic_title,
             user_id=user_id,
-            created_at=datetime.now()
+            created_at=datetime.now(),
+            updated_at=datetime.now()
         )
         db.add(conversation)
         db.commit()
@@ -79,6 +80,7 @@ def process_chat_message(db: Session, user_id: int, conversation_id: int, user_t
         created_at=datetime.now()
     )
     db.add(ai_message)
+    conversation.updated_at = ai_message.created_at
     db.commit()
     db.refresh(ai_message)
 
@@ -93,7 +95,7 @@ def process_chat_message(db: Session, user_id: int, conversation_id: int, user_t
 
 
 def get_conversations(db: Session, user_id: int):
-    return db.query(Conversation).filter(Conversation.user_id == user_id).order_by(Conversation.created_at.desc()).all()
+    return db.query(Conversation).filter(Conversation.user_id == user_id).order_by(Conversation.updated_at.desc()).all()
 
 
 def delete_conversation(db: Session, user_id: int, conversation_id: int):

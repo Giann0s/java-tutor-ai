@@ -108,6 +108,12 @@ export function Home() {
                 }
                 setConversations((prev) => [newConv, ...prev]);
                 setCurrentConvId(response.data.conversation_id);
+            } else {
+                setConversations((prev) => {
+                    const conv = prev.find((c) => c.id === currentConvId);
+                    if (!conv) return prev;
+                    return [conv, ...prev.filter((c) => c.id !== currentConvId)];
+                });
             }
         } catch (error) {
             console.error("Σφάλμα κατά την αποστολή: ", error);

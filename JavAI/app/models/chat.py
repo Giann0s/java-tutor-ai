@@ -11,6 +11,7 @@ class Conversation(Base):
     title = Column(String)
     user_id = Column(Integer, ForeignKey("users.id"))
     created_at = Column(DateTime)
+    updated_at = Column(DateTime, index=True)
 
     user = relationship("User", back_populates="conversations")
     messages = relationship("Message", back_populates="conversation", cascade="all, delete-orphan")
