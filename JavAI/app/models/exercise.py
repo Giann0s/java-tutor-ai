@@ -15,7 +15,8 @@ class Exercise(Base):
     is_public = Column(Boolean, default=False)
 
     creator = relationship("User", back_populates="exercises")
-    questions = relationship("Question", back_populates="exercise", cascade="all, delete-orphan")
+    questions = relationship("Question", back_populates="exercise", cascade="all, delete-orphan",
+                             order_by="Question.id")
     exercise_attempts = relationship("ExerciseAttempt", back_populates="exercise", cascade="all, delete-orphan")
 
 
@@ -33,7 +34,8 @@ class Question(Base):
 
     exercise = relationship("Exercise", back_populates="questions")
     topic = relationship("Topic", back_populates="questions")
-    choices = relationship("Choice", back_populates="question", cascade="all, delete-orphan")
+    choices = relationship("Choice", back_populates="question", cascade="all, delete-orphan",
+                           order_by="Choice.id")
     student_answers = relationship("StudentAnswer", back_populates="question", cascade="all, delete-orphan")
 
 

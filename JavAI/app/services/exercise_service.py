@@ -77,14 +77,15 @@ def generate_code_exercise(db: Session, user_id: int, topic_id: Optional[int] = 
     )
 
 
-def generate_mcq_exercise(db: Session, user_id: int, topic_id: Optional[int] = None):
+def generate_mcq_exercise(db: Session, user_id: int, topic_id: Optional[int] = None, num_questions: int = 1):
     target_topic = get_target_topic(db, user_id, topic_id)
 
     if not target_topic:
         return None
 
     difficulty = student_mastery_service.get_difficulty_for_topic(db, user_id, target_topic.id)
-    llm_mcq_data = llm_service.create_mcq_exercise(target_topic.name, target_topic.description, difficulty)
+    llm_mcq_set = llm_service.create_mcq_exercise(target_topic.name, target_topic.description, difficulty,
+                                                  num_questions)
 
     new_exercise = Exercise(
         title=f"Multiple Choice - {target_topic.name}",
@@ -94,60 +95,62 @@ def generate_mcq_exercise(db: Session, user_id: int, topic_id: Optional[int] = N
     )
 
     db.add(new_exercise)
-    db.commit()
-    db.refresh(new_exercise)
+    db.flush()
 
-    question_content_dict = {
-        "text": llm_mcq_data.question_text,
-        "explanation": llm_mcq_data.explanation,
-        "difficulty": difficulty
-    }
+    safe_questions = []
 
-    new_question = Question(
-        exercise_id=new_exercise.id,
-        topic_id=target_topic.id,
-        question_type="mcq",
-        content=json.dumps(question_content_dict, ensure_ascii=False),
-        correct_answer=None,
-        points=5
-    )
+    for llm_mcq_data in llm_mcq_set.questions:
+        question_content_dict = {
+            "text": llm_mcq_data.question_text,
+            "explanation": llm_mcq_data.explanation,
+            "difficulty": difficulty
+        }
 
-    db.add(new_question)
-    db.commit()
-    db.refresh(new_question)
-
-    options_mapping = {
-        "A": llm_mcq_data.option_a,
-        "B": llm_mcq_data.option_b,
-        "C": llm_mcq_data.option_c,
-        "D": llm_mcq_data.option_d
-    }
-
-    for letter, text in options_mapping.items():
-        # Ελέγχουμε δυναμικά αν αυτό το γράμμα είναι η σωστή επιλογή
-        safe_correct_option = str(llm_mcq_data.correct_option).strip().upper()
-        is_this_choice_correct = (letter == safe_correct_option)
-
-        new_choice = Choice(
-            question_id=new_question.id,
-            text=text,
-            is_correct=is_this_choice_correct
+        new_question = Question(
+            exercise_id=new_exercise.id,
+            topic_id=target_topic.id,
+            question_type="mcq",
+            content=json.dumps(question_content_dict, ensure_ascii=False),
+            correct_answer=None,
+            points=5
         )
-        db.add(new_choice)
+
+        db.add(new_question)
+        db.flush()
+
+        options_mapping = {
+            "A": llm_mcq_data.option_a,
+            "B": llm_mcq_data.option_b,
+            "C": llm_mcq_data.option_c,
+            "D": llm_mcq_data.option_d
+        }
+
+        # Ελέγχουμε δυναμικά ποιο γράμμα είναι η σωστή επιλογή
+        safe_correct_option = str(llm_mcq_data.correct_option).strip().upper()
+
+        for letter, text in options_mapping.items():
+            new_choice = Choice(
+                question_id=new_question.id,
+                text=text,
+                is_correct=(letter == safe_correct_option)
+            )
+            db.add(new_choice)
+
+        safe_question = llm_mcq_data.model_dump()
+        safe_question.pop("correct_option", None)
+        safe_question.pop("explanation", None)
+        safe_questions.append(safe_question)
 
     db.commit()
-
-    safe_data = llm_mcq_data.model_dump()
-
-    safe_data.pop("correct_option", None)
-    safe_data.pop("explanation", None)
-    safe_data["difficulty"] = difficulty
 
     return CreatedExercise(
         exercise_id=new_exercise.id,
         topic=target_topic.name,
         type="mcq",
-        data=safe_data
+        data={
+            "difficulty": difficulty,
+            "questions": safe_questions
+        }
     )
 
 

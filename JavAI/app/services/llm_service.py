@@ -6,7 +6,7 @@ from google.genai import types
 from app.core.config import settings
 from app.models.chat import Message
 from app.schemas.chat_schemas import LLMOutput
-from app.schemas.exercise_schemas import CodeGeneration, MCQGeneration, ExerciseSubmission, LLMCodeGrading, \
+from app.schemas.exercise_schemas import CodeGeneration, MCQSet, ExerciseSubmission, LLMCodeGrading, \
     ProfessorMCQTest, ProfessorCodeTest
 
 client = genai.Client(api_key=settings.gemini_api_key)
@@ -158,21 +158,25 @@ MCQ_DIFFICULTY_GUIDELINES = """
 """
 
 
-def create_mcq_exercise(topic_name: str, topic_description: str, difficulty: str):
+def create_mcq_exercise(topic_name: str, topic_description: str, difficulty: str, num_questions: int = 1) -> MCQSet:
     generator_instructions = f"""
         Είσαι ένας έμπειρος καθηγητής προγραμματισμού σε Πανεπιστήμιο. Ο σκοπός σου είναι να 
         δημιουργείς στοχευμένες ερωτήσεις πολλαπλής επιλογής (MCQ) πάνω στη Java για τους φοιτητές σου.
 
-        Πρέπει να δημιουργήσεις μια πρωτότυπη ερώτηση για το εξής κεφάλαιο:
+        Πρέπει να δημιουργήσεις ΑΚΡΙΒΩΣ {num_questions} πρωτότυπη/ες ερώτηση/εις για το εξής κεφάλαιο:
         Όνομα Κεφαλαίου: {topic_name}
         Περιγραφή Κεφαλαίου: {topic_description}
 
+        ΠΛΗΘΟΣ ΕΡΩΤΗΣΕΩΝ (ΥΠΟΧΡΕΩΤΙΚΟ): Η λίστα `questions` ΠΡΕΠΕΙ να περιέχει ΑΚΡΙΒΩΣ {num_questions} στοιχεία.
+        Αν ζητούνται περισσότερες από μία ερωτήσεις, κάθε ερώτηση πρέπει να εξετάζει μια διαφορετική πτυχή 
+        του κεφαλαίου και να μην επαναλαμβάνει το ίδιο σενάριο ή την ίδια ιδέα με τις υπόλοιπες.
+
         ΕΠΙΠΕΔΟ ΔΥΣΚΟΛΙΑΣ (ΥΠΟΧΡΕΩΤΙΚΟ): {difficulty}
         Η δυσκολία έχει επιλεγεί με βάση το επίπεδο κατανόησης (mastery) του φοιτητή σε αυτό το κεφάλαιο.
-        Η ερώτηση ΠΡΕΠΕΙ να αντιστοιχεί ΑΥΣΤΗΡΑ σε αυτό το επίπεδο, σύμφωνα με τα παρακάτω:
+        ΟΛΕΣ οι ερωτήσεις ΠΡΕΠΕΙ να αντιστοιχούν ΑΥΣΤΗΡΑ σε αυτό το επίπεδο, σύμφωνα με τα παρακάτω:
         {MCQ_DIFFICULTY_GUIDELINES}
 
-        ΟΔΗΓΙΕΣ ΠΡΟΣΕΓΓΙΣΗΣ (ΜΟΡΦΗ ΑΠΑΝΤΗΣΗΣ):
+        ΟΔΗΓΙΕΣ ΠΡΟΣΕΓΓΙΣΗΣ (ΜΟΡΦΗ ΑΠΑΝΤΗΣΗΣ - για κάθε ερώτηση):
         - Το `question_text` πρέπει να είναι σαφές και στα Ελληνικά. Μπορεί να περιέχει και ένα μικρό snippet κώδικα αν χρειάζεται (π.χ. "Τι θα τυπώσει ο παρακάτω κώδικας; ...").
         - Τα πεδία `option_a`, `option_b`, `option_c`, `option_d` πρέπει να περιέχουν τις 4 πιθανές απαντήσεις. Μία μόνο πρέπει να είναι 100% σωστή. Οι άλλες πρέπει να είναι αληθοφανή λάθη (distractors).
         - Το πεδίο `correct_option` πρέπει να περιέχει ΑΥΣΤΗΡΑ μόνο ένα γράμμα κεφαλαίο: "A", "B", "C" ή "D".
@@ -188,7 +192,7 @@ def create_mcq_exercise(topic_name: str, topic_description: str, difficulty: str
        - ΑΠΑΓΟΡΕΥΕΤΑΙ ΑΥΣΤΗΡΑ να επιστρέψεις κώδικα συμπτυγμένο σε μία ενιαία γραμμή.
         """
 
-    prompt = "Φτιάξε μια νέα ερώτηση πολλαπλής επιλογής αποκλειστικά για αυτό το θέμα."
+    prompt = f"Φτιάξε ΑΚΡΙΒΩΣ {num_questions} νέα/ες ερώτηση/εις πολλαπλής επιλογής αποκλειστικά για αυτό το θέμα."
 
     try:
         response = client.models.generate_content(
@@ -198,16 +202,22 @@ def create_mcq_exercise(topic_name: str, topic_description: str, difficulty: str
                 system_instruction=generator_instructions,
                 temperature=0.7,
                 response_mime_type="application/json",
-                response_schema=MCQGeneration,
+                response_schema=MCQSet,
             )
         )
 
-        parsed_response = MCQGeneration.model_validate_json(response.text)
-        return parsed_response
+        parsed_response = MCQSet.model_validate_json(response.text)
     except Exception as e:
         import logging
         logging.error(f"Failed to generate MCQ task: {str(e)}")
         raise RuntimeError("Αποτυχία επικοινωνίας με το LLM για τη δημιουργία άσκησης.")
+
+    if not parsed_response.questions:
+        raise RuntimeError("Το LLM δεν επέστρεψε καμία ερώτηση.")
+
+    # Αν το LLM επιστρέψει περισσότερες ερωτήσεις από όσες ζητήθηκαν, κρατάμε μόνο τις πρώτες
+    parsed_response.questions = parsed_response.questions[:num_questions]
+    return parsed_response
 
 
 def grade_code_exercise(question_content: str, student_code: str, max_points: int):

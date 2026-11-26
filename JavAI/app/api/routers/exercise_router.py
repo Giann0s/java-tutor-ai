@@ -1,6 +1,6 @@
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, HTTPException, BackgroundTasks, Query
 from starlette import status
 
 from app.api.dependencies import db_dependency, student_dependency, professor_dependency, user_dependency
@@ -35,9 +35,10 @@ async def generate_exercise(db: db_dependency, student: student_dependency, topi
 
 
 @router.post("/mcq", status_code=status.HTTP_201_CREATED, response_model=CreatedExercise)
-async def generate_exercise_mcq(db: db_dependency, student: student_dependency, topic_id: Optional[int] = None):
+async def generate_exercise_mcq(db: db_dependency, student: student_dependency, topic_id: Optional[int] = None,
+                                num_questions: int = Query(1, ge=1, le=10)):
     try:
-        generated_exercise = generate_mcq_exercise(db, student.id, topic_id)
+        generated_exercise = generate_mcq_exercise(db, student.id, topic_id, num_questions)
     except RuntimeError as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

@@ -6,6 +6,7 @@ export function NewExerciseModal({ isOpen, onClose, topics, onGenerate, isGenera
     const [selectedTopicId, setSelectedTopicId] = useState('');
     const [keywords, setKeywords] = useState(''); //for the professor
     const [numQuestions, setNumQuestions] = useState(5);
+    const [studentNumQuestions, setStudentNumQuestions] = useState(1); 
 
     if (!isOpen) return null;
 
@@ -25,7 +26,10 @@ export function NewExerciseModal({ isOpen, onClose, topics, onGenerate, isGenera
             });
         } else {
             const topicToSend = selectedTopic ? Number(selectedTopicId) : null;
-            onGenerate(exerciseType, topicToSend);
+            onGenerate(exerciseType, {
+                topic_id: topicToSend,
+                num_questions: exerciseType === 'mcq' ? Number(studentNumQuestions) : undefined
+            });
         }
     };
 
@@ -103,6 +107,7 @@ export function NewExerciseModal({ isOpen, onClose, topics, onGenerate, isGenera
                                 </div>
                             </>
                         ) : (
+                            <>
                             <div className="form-group">
                                 <label htmlFor="topic-select">Ενότητα (Προαιρετικό)</label>
                                 <select
@@ -123,6 +128,24 @@ export function NewExerciseModal({ isOpen, onClose, topics, onGenerate, isGenera
                                     {selectedTopic ? selectedTopic.description : "Το σύστημα θα επιλέξει αυτόματα μια ενότητα."}
                                 </p>
                             </div>
+
+                            {exerciseType === 'mcq' && (
+                                <div className="form-group">
+                                    <label htmlFor="student-num-questions-input">Πλήθος Ερωτήσεων (1 - 10)</label>
+                                    <input
+                                        id="student-num-questions-input"
+                                        type="number"
+                                        min={1}
+                                        max={10}
+                                        className="topic-select"
+                                        value={studentNumQuestions}
+                                        onChange={(e) => setStudentNumQuestions(e.target.value)}
+                                        disabled={isGenerating}
+                                        required
+                                    />
+                                </div>
+                            )}
+                            </>
                         )}
 
                         <div className="modal-actions">

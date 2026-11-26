@@ -14,6 +14,10 @@ class MCQGeneration(BaseModel):
     explanation: str
 
 
+class MCQSet(BaseModel):
+    questions: List[MCQGeneration]
+
+
 class CodeGeneration(BaseModel):
     title: str
     description: str
@@ -112,5 +116,5 @@ class ProfessorCodeTest(BaseModel):
 
 
 class GenerateProfessorTest(BaseModel):
-    num_questions: int
+    num_questions: int = Field(ge=1, le=10)
     keywords: str

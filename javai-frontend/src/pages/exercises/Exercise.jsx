@@ -95,8 +95,10 @@ export function Exercise() {
                 response = await api.post(endpoint, data);
             } else {
                 const endpoint = type === 'code' ? '/exercise/code' : '/exercise/mcq';
-                const config = data ? { params: { topic_id: data } } : {}
-                response = await api.post(endpoint, null, config);
+                const params = {};
+                if (data?.topic_id) params.topic_id = data.topic_id;
+                if (type === 'mcq' && data?.num_questions) params.num_questions = data.num_questions;
+                response = await api.post(endpoint, null, { params });
             }
 
             const updatedList = await api.get('/exercise/');
