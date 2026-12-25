@@ -1,1 +1,1 @@
-from app.models import attempt, chat, exercise, user
+from app.models import attempt, chat, classroom, exercise, user

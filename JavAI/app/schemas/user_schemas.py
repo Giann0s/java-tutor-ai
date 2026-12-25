@@ -16,6 +16,8 @@ class UserResponse(BaseModel):
     last_name: str
     email: str
     role: str
+    assigned_class_id: Optional[int] = None
+    assigned_class_name: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

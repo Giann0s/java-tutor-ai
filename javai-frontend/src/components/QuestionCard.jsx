@@ -12,7 +12,8 @@ export function QuestionCard({
     hasSolved,
     isSubmitting,
     questionResult,
-    isProfessorView = false
+    isProfessorView = false,
+    isStudentReview = false
 }) {
     const fileInputRef = useRef(null);
 
@@ -70,11 +71,21 @@ export function QuestionCard({
                             <button
                                 key={choice.id}
                                 type="button"
-                                className={`choice-btn ${isSelected ? 'selected' : ''} ${statusClass}`}
+                                className={`choice-btn ${isSelected ? 'selected' : ''} ${statusClass} ${isStudentReview ? 'choice-btn-review' : ''}`}
                                 onClick={() => onAnswerChange(question.id, choice.id)}
                                 disabled={hasSolved || isSubmitting}
                             >
-                                {choice.text}
+                                <span>{choice.text}</span>
+                                {isStudentReview && isSelected && (
+                                    <span className={`choice-review-tag ${choice.is_correct ? 'tag-correct' : 'tag-wrong'}`}>
+                                        Επιλογή φοιτητή
+                                    </span>
+                                )}
+                                {isStudentReview && !isSelected && choice.is_correct && (
+                                    <span className="choice-review-tag tag-correct">
+                                        Σωστή απάντηση
+                                    </span>
+                                )}
                             </button>
                         );
                     })}
@@ -138,7 +149,7 @@ export function QuestionCard({
 
             {!isMcq && !isProfessorView && hasSolved && displayedAnswer && (
                 <div className="solution-box">
-                    <strong>Η λύση σας:</strong>
+                    <strong>{isStudentReview ? 'Απάντηση φοιτητή:' : 'Η λύση σας:'}</strong>
                     <pre className="reference-code">{displayedAnswer}</pre>
                 </div>
             )}
@@ -146,14 +157,15 @@ export function QuestionCard({
             {questionResult && (
                 <div className={`feedback-box ${questionResult.is_correct ? 'feedback-success' : 'feedback-error'}`}>
                     <strong>Αξιολόγηση ({questionResult.score_awarded}/{question.points} πόντοι)</strong>
-                    <div className="markdown-body">
-                        <ReactMarkdown>{questionResult.llm_feedback}</ReactMarkdown>
-                    </div>
+                    {questionResult.llm_feedback && (
+                        <div className="markdown-body">
+                            <ReactMarkdown>{questionResult.llm_feedback}</ReactMarkdown>
+                        </div>
+                    )}
                 </div>
             )}
 
-            {/* Solution (it's unlocked when hasSolved becomse true) */}
-            {hasSolved && (
+            {hasSolved && ((isMcq && question.content.explanation) || (!isMcq && question.correct_answer)) && (
                 <div className="solution-box">
                     {isMcq && question.content.explanation && (
                         <>

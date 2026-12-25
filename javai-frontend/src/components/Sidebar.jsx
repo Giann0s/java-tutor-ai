@@ -13,15 +13,17 @@ export function Sidebar({
     setCurrentId,
     handleNewAction,
     handleDeleteItem,
-    handleNewTopic
+    handleNewTopic,
+    handleSharedTests
 }) {
-    const { logout, profile, setProfile, isProfessor } = useContext(AuthContext);
+    const { logout, profile, setProfile, isProfessor, isUnassigned } = useContext(AuthContext);
     const navigate = useNavigate();
 
     const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
     const [isOverviewModalOpen, setIsOverviewModalOpen] = useState(false);
 
     const isChat = mode === "chat";
+    const professorBlocked = isProfessor && isUnassigned;
 
     const chatRoute = '/home';
     const exerciseRoute = '/exercises';
@@ -44,7 +46,7 @@ export function Sidebar({
                 </button>
 
                 {/* Extra button only for the professor */}
-                {isProfessor && (
+                {isProfessor && !professorBlocked && (
                     <button
                         className="switch-btn"
                         onClick={() => setIsOverviewModalOpen(true)}
@@ -58,17 +60,28 @@ export function Sidebar({
                 <button
                     className="new-item-btn"
                     onClick={handleNewAction}
+                    disabled={!isChat && professorBlocked}
+                    title={!isChat && professorBlocked ? "Δεν έχετε αντιστοιχιστεί σε τάξη" : undefined}
                 >
-                    {isChat ? 'Νέα Συζήτηση' : 'Νέα Άσκηση'}
+                    {isChat ? 'Νέα Συζήτηση' : (isProfessor ? 'Νέο Τεστ' : 'Νέα Άσκηση')}
                 </button>
 
 
-                {isProfessor && mode === "exercises" && handleNewTopic && (
+                {isProfessor && !professorBlocked && mode === "exercises" && handleNewTopic && (
                     <button
                         className="new-item-btn"
                         onClick={handleNewTopic}
                     >
                         Κεφάλαια
+                    </button>
+                )}
+
+                {isProfessor && !professorBlocked && mode === "exercises" && handleSharedTests && (
+                    <button
+                        className="new-item-btn"
+                        onClick={handleSharedTests}
+                    >
+                        Κοινόχρηστα Τεστ
                     </button>
                 )}
 
@@ -82,7 +95,7 @@ export function Sidebar({
                                 onClick={() => setCurrentId(item.id)}
                             >
                                 <span className="item-title">
-                                    {!isChat && item.is_public ? `✒ ${item.title}` : item.title}
+                                    {!isChat && item.is_official ? `✒ ${item.title}` : item.title}
                                 </span>
 
                                 {isChat && handleDeleteItem && (
@@ -109,7 +122,11 @@ export function Sidebar({
                         <p className="user-name">
                             {profile.first_name ? `${profile.first_name} ${profile.last_name}` : "Φόρτωση..."}
                         </p>
-                        <p className="user-role">{profile?.role === "student" ? "Φοιτητής" : "Καθηγητής"}</p>
+                        <p className="user-role">
+                            {profile?.role === "student" ? "Φοιτητής" : "Καθηγητής"}
+                            {' · '}
+                            {profile?.assigned_class_name || 'Χωρίς τάξη'}
+                        </p>
                     </div>
                     <button onClick={(e) => { e.stopPropagation(); logout(); }} className="logout-btn">
                         Αποσύνδεση

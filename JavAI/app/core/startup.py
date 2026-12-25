@@ -28,46 +28,49 @@ def create_default_topics(db: Session):
         default_topics = [
             Topic(
                 name="Java Variables",
-                description="Sting, int, float, char, boolean and variable declaration."
+                description="String, int, float, char, boolean και δήλωση μεταβλητών."
             ),
             Topic(
                 name="Java Data Types",
-                description="Primitive data types (byte, short, int, long, float, double, boolean, char) and "
-                            "non-primitive types."
+                description="Πρωτογενείς τύποι δεδομένων (byte, short, int, long, float, double, boolean, char) και "
+                            "μη πρωτογενείς τύποι."
             ),
             Topic(
                 name="Java Operators",
-                description="Arithmetic, assignment, comparison, logical and bitwise operators."
+                description="Αριθμητικοί τελεστές, τελεστές ανάθεσης, σύγκρισης, λογικοί και bitwise τελεστές."
             ),
             Topic(
                 name="Java Math and Booleans",
-                description="Using the Math class (max, min, sqrt, abs, random) and boolean expressions."
+                description="Χρήση της κλάσης Math (max, min, sqrt, abs, random) και λογικές εκφράσεις."
             ),
             Topic(
                 name="Java if...else",
-                description="Conditional statements (if, else, else if) and the ternary operator."
+                description="Εντολές συνθήκης (if, else, else if) και ο τριαδικός τελεστής."
             ),
             Topic(
                 name="Java Switch",
-                description="The switch statement, case execution, and the break keyword."
+                description="Η εντολή switch, η εκτέλεση των case και το break keyword."
             ),
             Topic(
                 name="Java Loops",
-                description="While loop, Do/while loop, For loop, and For-Each loop."
+                description="Βρόχοι while, do/while, for και for-each."
             ),
             Topic(
                 name="Java Arrays",
-                description="Declaring, accessing, changing, looping through, and multidimensional arrays."
+                description="Δήλωση, προσπέλαση, τροποποίηση και διάσχιση πινάκων και πολυδιάστατοι πίνακες."
             ),
             Topic(
                 name="Java Classes and Objects",
-                description="OOP basics: creating classes, objects and accessing attributes."
+                description="Βασικές αρχές OOP: δημιουργία κλάσεων και αντικειμένων, προσπέλαση ιδιοτήτων."
             ),
             Topic(
                 name="Java Class Methods",
-                description="Creating methods inside classes, calling methods and public vs. static methods."
+                description="Δημιουργία μεθόδων μέσα σε κλάσεις, κλήση μεθόδων και public έναντι static και private "
+                            "μεθόδων."
             )
         ]
         db.add_all(default_topics)
+        for topic in default_topics:
+            topic.is_default = True
         db.commit()
 

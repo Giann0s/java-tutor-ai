@@ -1,13 +1,16 @@
-import { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useCallback } from 'react';
 import AuthContext from '../../context/AuthContext';
 import api from '../../api/axiosConfig';
 import { ProfileModal } from '../../components/ProfileModal';
 import { AdminUserModal } from '../../components/AdminUserModal';
+import { AdminClasses } from '../../components/AdminClasses';
+import '../../components/AdminClassModal.css';
 import './Admin.css';
 
 export function Admin() {
     const { profile, setProfile, logout } = useContext(AuthContext);
 
+    const [view, setView] = useState('users');
     const [users, setUsers] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState('');
@@ -21,10 +24,21 @@ export function Admin() {
         ? `${profile.first_name.charAt(0)}${profile.last_name.charAt(0)}`
         : 'A';
 
-    useEffect(() => {
-        const fetchUsers = async () => {
-            setIsLoading(true);
+    const fetchUsers = useCallback(async () => {
+        try {
+            const response = await api.get('/users/');
+            setUsers(response.data);
             setError('');
+        } catch (err) {
+            console.error("Σφάλμα φόρτωσης χρηστών:", err);
+            setError("Αδυναμία φόρτωσης της λίστας χρηστών.");
+        } finally {
+            setIsLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        const loadInitialUsers = async () => {
             try {
                 const response = await api.get('/users/');
                 setUsers(response.data);
@@ -36,7 +50,7 @@ export function Admin() {
             }
         };
 
-        fetchUsers();
+        loadInitialUsers();
     }, []);
 
     const handleOpenCreate = () => {
@@ -72,13 +86,17 @@ export function Admin() {
         }
     };
 
+    const isUnassignedUser = (u) => (u.role === 'student' || u.role === 'professor') && !u.assigned_class_id;
+
     const filteredUsers = roleFilter === 'all'
         ? users
-        : users.filter((u) => u.role === roleFilter);
+        : roleFilter === 'unassigned'
+            ? users.filter(isUnassignedUser)
+            : users.filter((u) => u.role === roleFilter);
 
     const totalStudents = users.filter((u) => u.role === 'student').length;
     const totalProfessors = users.filter((u) => u.role === 'professor').length;
-    const totalAdmins = users.filter((u) => u.role === 'admin').length;
+    const totalUnassigned = users.filter(isUnassignedUser).length;
 
     const getRoleLabel = (role) => {
         if (role === 'student') return 'Φοιτητής';
@@ -129,11 +147,29 @@ export function Admin() {
                             <strong className="admin-stat-value admin-text-amber">{totalProfessors}</strong>
                         </div>
                         <div className="admin-stat-card">
-                            <span className="admin-stat-label">Διαχειριστές (Admins)</span>
-                            <strong className="admin-stat-value admin-text-green">{totalAdmins}</strong>
+                            <span className="admin-stat-label">Χωρίς Τάξη</span>
+                            <strong className="admin-stat-value admin-text-amber">{totalUnassigned}</strong>
                         </div>
                     </div>
 
+                    <div className="admin-filter-tabs admin-view-tabs">
+                        <button
+                            className={`admin-filter-tab ${view === 'users' ? 'active' : ''}`}
+                            onClick={() => setView('users')}
+                        >
+                            Χρήστες
+                        </button>
+                        <button
+                            className={`admin-filter-tab ${view === 'classes' ? 'active' : ''}`}
+                            onClick={() => setView('classes')}
+                        >
+                            Τάξεις
+                        </button>
+                    </div>
+
+                    {view === 'classes' ? (
+                        <AdminClasses users={users} onUsersChanged={fetchUsers} />
+                    ) : (<>
                     <div className="admin-toolbar">
                         <div className="admin-filter-tabs">
                             <button
@@ -160,6 +196,12 @@ export function Admin() {
                             >
                                 Admins
                             </button>
+                            <button
+                                className={`admin-filter-tab ${roleFilter === 'unassigned' ? 'active' : ''}`}
+                                onClick={() => setRoleFilter('unassigned')}
+                            >
+                                Χωρίς τάξη ({totalUnassigned})
+                            </button>
                         </div>
 
                         <button className="admin-new-user-btn" onClick={handleOpenCreate}>
@@ -182,6 +224,7 @@ export function Admin() {
                                         <th>Ονοματεπώνυμο</th>
                                         <th>Email</th>
                                         <th>Ρόλος</th>
+                                        <th>Τάξη</th>
                                         <th className="admin-actions-col">Ενέργειες</th>
                                     </tr>
                                 </thead>
@@ -198,6 +241,15 @@ export function Admin() {
                                                 <span className={`admin-role-badge admin-role-${u.role}`}>
                                                     {getRoleLabel(u.role)}
                                                 </span>
+                                            </td>
+                                            <td>
+                                                {u.role === 'admin' ? (
+                                                    <span className="admin-email-cell">—</span>
+                                                ) : u.assigned_class_name ? (
+                                                    u.assigned_class_name
+                                                ) : (
+                                                    <span className="admin-unassigned-badge">Χωρίς τάξη</span>
+                                                )}
                                             </td>
                                             <td className="admin-actions-cell">
                                                 <button
@@ -224,6 +276,7 @@ export function Admin() {
                             </table>
                         )}
                     </div>
+                    </>)}
                 </div>
             </main>
 

@@ -56,7 +56,7 @@ def calculate_mastery_exercise(db: Session, exercise_attempt_id: int):
         topic_scores[topic_id]["earned_points"] += answer.score_awarded or 0.0
         topic_scores[topic_id]["total_points"] += answer.question.points or 0.0
 
-    is_official_test = exercise.exercise.is_public
+    is_official_test = exercise.exercise.is_official
     alpha = 0.6 if is_official_test else 0.3  # Smoothing factor
 
     for topic_id, scores in topic_scores.items():

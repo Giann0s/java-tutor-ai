@@ -1,5 +1,7 @@
 from sqlalchemy.orm import Session
 
+from app.models.classroom import ClassExercise
+from app.models.exercise import Exercise
 from app.models.user import User
 from app.core.security import hash_password, verify_password
 from app.schemas.user_schemas import CreateUser, UpdateUser, UpdatePassword
@@ -58,5 +60,27 @@ def update_user_password(db: Session, user: User, password_data: UpdatePassword)
 
 
 def delete_user(db: Session, user: User):
+    # Τα τεστ που έχουν προστεθεί στην τάξη ενός άλλου καθηγητή παραμένουν
+    own_class_id = user.taught_class.id if user.role == "professor" and user.taught_class else None
+    user_exercises = db.query(Exercise).filter(Exercise.creator_id == user.id).all()
+
+    for ex in user_exercises:
+        other_class_query = db.query(ClassExercise).filter(ClassExercise.exercise_id == ex.id)
+        if own_class_id is not None:
+            other_class_query = other_class_query.filter(ClassExercise.class_id != own_class_id)
+        other_class_link = other_class_query.first()
+
+        if other_class_link is not None:
+            if own_class_id is not None:
+                db.query(ClassExercise).filter(
+                    ClassExercise.exercise_id == ex.id,
+                    ClassExercise.class_id == own_class_id
+                ).delete(synchronize_session=False)
+            ex.creator_id = None
+            ex.shared_with_professors = False
+        else:
+            db.delete(ex)
+
+    db.flush()
     db.delete(user)
     db.commit()

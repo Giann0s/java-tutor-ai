@@ -38,9 +38,47 @@ class ExerciseResponse(BaseModel):
     title: str
     keywords: str
     created_at: datetime
-    is_public: bool
+    is_official: bool
+    shared_with_professors: bool
+    creator_id: Optional[int] = None
+    class_id: Optional[int] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class SharedExerciseResponse(BaseModel):
+    id: int
+    title: str
+    keywords: Optional[str] = None
+    created_at: Optional[datetime] = None
+    creator_name: str
+    topic_names: List[str] = []
+    question_count: int
+    in_my_class: bool
+
+
+class ShareExercise(BaseModel):
+    shared: bool
+
+
+class StudentTestResult(BaseModel):
+    student_id: int
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    email: Optional[str] = None
+    total_score: float
+    completed_at: Optional[datetime] = None
+
+
+class ExerciseResultsResponse(BaseModel):
+    exercise_id: int
+    max_score: float
+    class_size: int
+    submitted_count: int
+    average_score: Optional[float] = None
+    highest_score: Optional[float] = None
+    lowest_score: Optional[float] = None
+    results: List[StudentTestResult] = []
 
 
 class ChoiceDetail(BaseModel):
@@ -59,12 +97,34 @@ class QuestionDetail(BaseModel):
     choices: List[ChoiceDetail] = []
 
 
+class StudentAnswerDetail(QuestionDetail):
+    is_correct: Optional[bool] = None
+    score_awarded: Optional[float] = None
+    llm_feedback: Optional[str] = None
+
+
+class StudentAttemptResponse(BaseModel):
+    exercise_id: int
+    student_id: int
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    email: Optional[str] = None
+    total_score: float
+    max_score: float
+    completed_at: Optional[datetime] = None
+    questions: List[StudentAnswerDetail] = []
+
+
 class FullExerciseResponse(BaseModel):
     id: int
     title: str
     keywords: Optional[str]
     has_solved: bool
     total_score: Optional[float] = None
+    is_official: bool = False
+    shared_with_professors: bool = False
+    is_owner: bool = False
+    in_my_class: bool = False
     questions: List[QuestionDetail]
 
 

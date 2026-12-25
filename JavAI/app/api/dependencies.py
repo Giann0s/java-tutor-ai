@@ -86,3 +86,15 @@ def get_current_professor(current_user: user_dependency):
 
 
 professor_dependency = Annotated[User, Depends(get_current_professor)]
+
+
+def get_assigned_professor(professor: professor_dependency):
+    if professor.taught_class is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Δεν έχετε αντιστοιχιστεί ακόμα σε τάξη. Επικοινωνήστε με τον διαχειριστή."
+        )
+    return professor
+
+
+assigned_professor_dependency = Annotated[User, Depends(get_assigned_professor)]

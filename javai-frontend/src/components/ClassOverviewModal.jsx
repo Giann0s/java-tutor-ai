@@ -7,6 +7,7 @@ export function ClassOverviewModal({ isOpen, onClose }) {
     const [data, setData] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
+    const [classInfo, setClassInfo] = useState(null);
 
     const getBarColor = (val) => {
         if (val < 40) return 'rgb(239, 68, 68)';
@@ -21,6 +22,10 @@ export function ClassOverviewModal({ isOpen, onClose }) {
             try {
                 const response = await api.get('/statistics/class-overview');
                 const rawTopics = response.data.topics || [];
+                setClassInfo({
+                    class_name: response.data.class_name,
+                    student_count: response.data.student_count ?? 0
+                });
 
                 const formatted = rawTopics.map((t) => {
                     const rawVal = Number(t.average_mastery) || 0;
@@ -36,7 +41,7 @@ export function ClassOverviewModal({ isOpen, onClose }) {
                 setData(formatted);
             } catch (error) {
                 console.error("Σφάλμα κατά τη φόρτωση στατιστικών:", error);
-                setError("Αδυναμία φόρτωσης των στατιστικών της τάξης.")
+                setError(error.response?.data?.detail || "Αδυναμία φόρτωσης των στατιστικών της τάξης.")
             } finally {
                 setIsLoading(false);
             }
@@ -62,7 +67,10 @@ export function ClassOverviewModal({ isOpen, onClose }) {
         <div className="modal-overlay" onClick={onClose}>
             <div className="modal-content overview-modal-content" onClick={(e) => e.stopPropagation()}>
                 <div className="modal-header">
-                    <h2>Επισκόπηση Τάξης</h2>
+                    <h2>
+                        Επισκόπηση Τάξης
+                        {classInfo && ` — ${classInfo.class_name} (${classInfo.student_count} φοιτητές)`}
+                    </h2>
                     <button className="modal-close-btn" onClick={onClose}>
                         &#10005;
                     </button>

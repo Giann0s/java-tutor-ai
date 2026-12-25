@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     admin_email: str
     admin_password: str
     gemini_api_key: str
-
+    default_class_capacity: int = 25
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 

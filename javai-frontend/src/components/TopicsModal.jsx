@@ -2,10 +2,23 @@ import './TopicsModal.css';
 import { useState } from 'react';
 import api from '../api/axiosConfig';
 
+const NAME_MIN_LENGTH = 3;
+const DESCRIPTION_MIN_LENGTH = 10;
+
+function formatApiError(err, fallback) {
+    const detail = err.response?.data?.detail;
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail) && detail.length > 0) {
+        return detail.map((d) => d.msg).filter(Boolean).join(' ') || fallback;
+    }
+    return fallback;
+}
+
 export function TopicsModal({ isOpen, onClose, topics, setTopics }) {
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [editingId, setEditingId] = useState(null);
+    const [editingIsDefault, setEditingIsDefault] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState('');
 
@@ -15,11 +28,13 @@ export function TopicsModal({ isOpen, onClose, topics, setTopics }) {
         setName('');
         setDescription('');
         setEditingId(null);
+        setEditingIsDefault(false);
         setError('');
     };
 
     const handleEditClick = (topic) => {
         setEditingId(topic.id);
+        setEditingIsDefault(!!topic.is_default);
         setName(topic.name);
         setDescription(topic.description || '');
         setError('');
@@ -27,41 +42,59 @@ export function TopicsModal({ isOpen, onClose, topics, setTopics }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!name.trim() || !description.trim()) return;
+        const trimmedName = name.trim();
+        const trimmedDescription = description.trim();
+
+        if (trimmedName.length < NAME_MIN_LENGTH) {
+            setError(`Το όνομα πρέπει να έχει τουλάχιστον ${NAME_MIN_LENGTH} χαρακτήρες.`);
+            return;
+        }
+        if (trimmedDescription.length < DESCRIPTION_MIN_LENGTH) {
+            setError(`Η περιγραφή πρέπει να έχει τουλάχιστον ${DESCRIPTION_MIN_LENGTH} χαρακτήρες.`);
+            return;
+        }
 
         setIsSaving(true);
         setError('');
 
         try {
             if (editingId) {
-                const response = await api.patch(`/topics/${editingId}`, {
-                    name: name.trim(),
-                    description: description.trim()
-                });
+                // Στέλνουμε μόνο ό,τι άλλαξε. Στα προεπιλεγμένα κεφάλαια δεν στέλνεται ποτέ όνομα
+                const original = topics.find((t) => t.id === editingId);
+                const payload = {};
+                if (!editingIsDefault && trimmedName !== original?.name) payload.name = trimmedName;
+                if (trimmedDescription !== (original?.description || '')) payload.description = trimmedDescription;
+
+                if (Object.keys(payload).length === 0) {
+                    resetForm();
+                    return;
+                }
+
+                const response = await api.patch(`/topics/${editingId}`, payload);
                 setTopics((prev) => prev.map((t) => (t.id === editingId ? response.data : t)));
             } else {
                 const response = await api.post('/topics/', {
-                    name: name.trim(),
-                    description: description.trim()
+                    name: trimmedName,
+                    description: trimmedDescription
                 });
                 setTopics((prev) => [...prev, response.data]);
             }
             resetForm();
         } catch (err) {
-            setError(err.response?.data?.detail || "Σφάλμα κατά την αποθήκευση του κεφαλαίου.");
+            setError(formatApiError(err, "Σφάλμα κατά την αποθήκευση του κεφαλαίου."));
         } finally {
             setIsSaving(false);
         }
     };
 
     const handleDelete = async (topicId) => {
-        if (!window.confirm("Είστε σίγουροι ότι θέλετε να διαγράψετε αυτό το κεφάλαιο;")) return;
+        if (!window.confirm("Είστε σίγουροι ότι θέλετε να αφαιρέσετε αυτό το κεφάλαιο από την ύλη της τάξης σας;")) return;
         try {
             await api.delete(`/topics/${topicId}`);
             setTopics((prev) => prev.filter((t) => t.id !== topicId));
             if (editingId === topicId) resetForm();
         } catch (err) {
-            alert(err.response?.data?.detail || "Σφάλμα κατά τη διαγραφή του κεφαλαίου.");
+            alert(formatApiError(err, "Σφάλμα κατά τη διαγραφή του κεφαλαίου."));
         }
     };
 
@@ -83,15 +116,21 @@ export function TopicsModal({ isOpen, onClose, topics, setTopics }) {
                         <input
                             type="text"
                             className="topic-input"
-                            placeholder="Όνομα Κεφαλαίου"
+                            placeholder={`Όνομα Κεφαλαίου (τουλάχιστον ${NAME_MIN_LENGTH} χαρακτήρες)`}
                             value={name}
                             onChange={(e) => setName(e.target.value)}
-                            disabled={isSaving}
+                            disabled={isSaving || editingIsDefault}
+                            title={editingIsDefault ? 'Το όνομα των προεπιλεγμένων κεφαλαίων δεν μπορεί να αλλάξει' : undefined}
                             required
                         />
+                        {editingIsDefault && (
+                            <p className="topic-hint">
+                                Προεπιλεγμένο κεφάλαιο: μπορείτε να αλλάξετε μόνο την περιγραφή.
+                            </p>
+                        )}
                         <textarea
                             className="topic-textarea"
-                            placeholder="Περιγραφή κεφαλαίου..."
+                            placeholder={`Περιγραφή κεφαλαίου (τουλάχιστον ${DESCRIPTION_MIN_LENGTH} χαρακτήρες)...`}
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
                             disabled={isSaving}
@@ -120,7 +159,10 @@ export function TopicsModal({ isOpen, onClose, topics, setTopics }) {
                         {topics.map((t) => (
                             <div key={t.id} className="topic-item-card">
                                 <div className="topic-item-info">
-                                    <strong className="topic-item-name">{t.name}</strong>
+                                    <strong className="topic-item-name">
+                                        {t.name}
+                                        {t.is_default && <span className="topic-default-badge">Προεπιλογή</span>}
+                                    </strong>
                                     <span className="topic-item-desc">{t.description}</span>
                                 </div>
                                 <div className="topic-item-actions">
@@ -128,18 +170,20 @@ export function TopicsModal({ isOpen, onClose, topics, setTopics }) {
                                         type="button"
                                         className="topic-action-btn edit-btn"
                                         onClick={() => handleEditClick(t)}
-                                        title="Επεξεργασία"
+                                        title={t.is_default ? 'Επεξεργασία περιγραφής' : 'Επεξεργασία'}
                                     >
                                         ✎
                                     </button>
-                                    <button
-                                        type="button"
-                                        className="topic-action-btn delete-btn"
-                                        onClick={() => handleDelete(t.id)}
-                                        title="Διαγραφή"
-                                    >
-                                        &#10005;
-                                    </button>
+                                    {!t.is_default && (
+                                        <button
+                                            type="button"
+                                            className="topic-action-btn delete-btn"
+                                            onClick={() => handleDelete(t.id)}
+                                            title="Διαγραφή"
+                                        >
+                                            &#10005;
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         ))}

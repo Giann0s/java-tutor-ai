@@ -112,7 +112,7 @@ export function AdminUserModal({ isOpen, onClose, editingUser, onUserSaved }) {
                             <input
                                 type="text"
                                 className="admin-form-input"
-                                placeholder="π.χ. Γιώργος"
+                                placeholder="Εισάγετε όνομα"
                                 value={firstName}
                                 onChange={(e) => setFirstName(e.target.value)}
                                 disabled={isSubmitting}
@@ -124,7 +124,7 @@ export function AdminUserModal({ isOpen, onClose, editingUser, onUserSaved }) {
                             <input
                                 type="text"
                                 className="admin-form-input"
-                                placeholder="π.χ. Παπαδόπουλος"
+                                placeholder="Εισάγετε επώνυμο"
                                 value={lastName}
                                 onChange={(e) => setLastName(e.target.value)}
                                 disabled={isSubmitting}
@@ -138,7 +138,7 @@ export function AdminUserModal({ isOpen, onClose, editingUser, onUserSaved }) {
                         <input
                             type="email"
                             className="admin-form-input"
-                            placeholder="user@example.com"
+                            placeholder="Εισάγετε email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             disabled={isSubmitting}
@@ -152,7 +152,7 @@ export function AdminUserModal({ isOpen, onClose, editingUser, onUserSaved }) {
                             <input
                                 type="password"
                                 className="admin-form-input"
-                                placeholder="••••••••"
+                                placeholder="Εισάγετε κωδικό"
                                 minLength={6}
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}

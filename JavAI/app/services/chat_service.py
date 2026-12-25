@@ -4,8 +4,8 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.models.chat import Conversation, Message
-from app.models.user import Topic
-from app.services import llm_service
+from app.models.user import User
+from app.services import llm_service, topic_service
 
 
 def process_chat_message(db: Session, user_id: int, conversation_id: int, user_text: str, is_professor: bool = False):
@@ -51,18 +51,22 @@ def process_chat_message(db: Session, user_id: int, conversation_id: int, user_t
                 db_messages=previous_messages
             )
         else:
-            # Παίρνουμε τα topics απο τη βάση ώστε να γνωρίζει πως να κάνει
+            # Παίρνουμε τα topics της ύλης του φοιτητή ώστε να γνωρίζει πως να κάνει
             # τις αντιστοιχίσεις το LLM.
-            all_topics = db.query(Topic).all()
-            topics_string = ""
-            for t in all_topics:
-                topics_string += f"{t.id}: {t.name} ({t.description})\n"
+            student = db.query(User).filter(User.id == user_id).first()
+            user_topics = topic_service.get_topics_for_user(db, student)
+            allowed_topic_ids = {t["id"] for t in user_topics}
+            topics_string = topic_service.topics_to_prompt(user_topics)
 
             ai_output = llm_service.llm_chat(
                 new_message=user_text,
                 db_messages=previous_messages,
                 dynamic_topics=topics_string
             )
+
+            # Το mastery ενημερώνεται μόνο για topics της ύλης του φοιτητή
+            if ai_output.topic_id is not None and ai_output.topic_id not in allowed_topic_ids:
+                ai_output.topic_id = None
     except Exception as e:
         logging.error(f"LLM Error: {str(e)}")
         # Αφαιρούμε το μήνυμα του χρήστη (και τη νέα συζήτηση αν δημιουργήθηκε τώρα)

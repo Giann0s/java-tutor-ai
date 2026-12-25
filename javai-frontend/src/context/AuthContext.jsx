@@ -30,6 +30,7 @@ export function AuthProvider({ children }) {
 
     const isProfessor = profile?.role === 'professor';
     const isAdmin = profile?.role === 'admin';
+    const isUnassigned = (profile?.role === 'student' || isProfessor) && !profile?.assigned_class_id;
 
     const login = async (newAccessToken, newRefreshToken) => {
         localStorage.setItem('access_token', newAccessToken);
@@ -70,7 +71,7 @@ export function AuthProvider({ children }) {
     };
 
     return (
-        <AuthContext.Provider value={{ token, login, logout, profile, setProfile, isProfessor, isAdmin }}>
+        <AuthContext.Provider value={{ token, login, logout, profile, setProfile, isProfessor, isAdmin, isUnassigned }}>
             {children}
         </AuthContext.Provider>
     )

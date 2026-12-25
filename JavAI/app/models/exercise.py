@@ -10,14 +10,17 @@ class Exercise(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String)
     keywords = Column(String, nullable=True)
-    creator_id = Column(Integer, ForeignKey("users.id"))
+    creator_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime)
-    is_public = Column(Boolean, default=False)
+    class_id = Column(Integer, ForeignKey("classes.id", ondelete="SET NULL"), nullable=True, index=True)
+    is_official = Column(Boolean, nullable=False, default=False, server_default="false")
+    shared_with_professors = Column(Boolean, nullable=False, default=False, server_default="false")
 
     creator = relationship("User", back_populates="exercises")
     questions = relationship("Question", back_populates="exercise", cascade="all, delete-orphan",
                              order_by="Question.id")
     exercise_attempts = relationship("ExerciseAttempt", back_populates="exercise", cascade="all, delete-orphan")
+    class_links = relationship("ClassExercise", back_populates="exercise", cascade="all, delete-orphan")
 
 
 # Πίνακας για τις ερωτήσεις/ζητούμενα μιας άσκησης

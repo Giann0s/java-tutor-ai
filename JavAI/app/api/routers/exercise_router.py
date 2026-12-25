@@ -3,11 +3,15 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, BackgroundTasks, Query
 from starlette import status
 
-from app.api.dependencies import db_dependency, student_dependency, professor_dependency, user_dependency
+from app.api.dependencies import db_dependency, student_dependency, professor_dependency, user_dependency, \
+    assigned_professor_dependency
 from app.schemas.exercise_schemas import ExerciseResponse, CreatedExercise, FullExerciseResponse, \
-    ExerciseSubmission, GenerateProfessorTest
+    ExerciseSubmission, GenerateProfessorTest, SharedExerciseResponse, ShareExercise, ExerciseResultsResponse, \
+    StudentAttemptResponse
 from app.services.exercise_service import generate_code_exercise, generate_mcq_exercise, get_exercises, \
-    get_full_exercise, submit_exercise, generate_official_mcq_test, generate_official_code_test
+    get_full_exercise, submit_exercise, generate_official_mcq_test, generate_official_code_test, \
+    set_exercise_shared, get_shared_exercises, add_shared_exercise_to_class, remove_exercise_from_class, \
+    get_exercise_results, get_student_attempt_details
 from app.services.student_mastery_service import calculate_mastery_exercise
 
 router = APIRouter(
@@ -19,7 +23,7 @@ router = APIRouter(
 @router.post("/code", status_code=status.HTTP_201_CREATED, response_model=CreatedExercise)
 async def generate_exercise(db: db_dependency, student: student_dependency, topic_id: Optional[int] = None):
     try:
-        generated_exercise = generate_code_exercise(db, student.id, topic_id)
+        generated_exercise = generate_code_exercise(db, student, topic_id)
     except RuntimeError as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -38,7 +42,7 @@ async def generate_exercise(db: db_dependency, student: student_dependency, topi
 async def generate_exercise_mcq(db: db_dependency, student: student_dependency, topic_id: Optional[int] = None,
                                 num_questions: int = Query(1, ge=1, le=10)):
     try:
-        generated_exercise = generate_mcq_exercise(db, student.id, topic_id, num_questions)
+        generated_exercise = generate_mcq_exercise(db, student, topic_id, num_questions)
     except RuntimeError as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -54,14 +58,17 @@ async def generate_exercise_mcq(db: db_dependency, student: student_dependency, 
 
 @router.get("/", status_code=status.HTTP_200_OK, response_model=list[ExerciseResponse])
 async def get_all_exercises(db: db_dependency, user: user_dependency):
-    exercises = get_exercises(db, user.id)
+    return get_exercises(db, user)
 
-    return exercises
+
+@router.get("/shared", status_code=status.HTTP_200_OK, response_model=list[SharedExerciseResponse])
+async def get_shared_tests(db: db_dependency, professor: assigned_professor_dependency):
+    return get_shared_exercises(db, professor)
 
 
 @router.get("/{exercise_id}", status_code=status.HTTP_200_OK, response_model=FullExerciseResponse)
 async def get_exercise_details(db: db_dependency, student: student_dependency, exercise_id: int):
-    exercise_data = get_full_exercise(db, exercise_id, student.id)
+    exercise_data = get_full_exercise(db, exercise_id, student)
     if not exercise_data:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -80,7 +87,7 @@ async def submit_exercise_endpoint(
         background_tasks: BackgroundTasks
 ):
     try:
-        attempt = submit_exercise(db, exercise_id, student.id, submission)
+        attempt = submit_exercise(db, exercise_id, student, submission)
     except RuntimeError as e:
         # Έλεγχος του σφάλματος αν το LLM δεν ανταποκρίνεται
         raise HTTPException(
@@ -115,10 +122,10 @@ async def submit_exercise_endpoint(
 
 @router.post("/test", status_code=status.HTTP_201_CREATED)
 async def generate_official_mcq_exercise(db: db_dependency,
-                                         professor: professor_dependency,
+                                         professor: assigned_professor_dependency,
                                          exercise_request: GenerateProfessorTest):
     try:
-        generated_exercise = generate_official_mcq_test(db, professor.id, exercise_request.keywords,
+        generated_exercise = generate_official_mcq_test(db, professor, exercise_request.keywords,
                                                         exercise_request.num_questions)
     except RuntimeError as e:
         raise HTTPException(
@@ -133,17 +140,17 @@ async def generate_official_mcq_exercise(db: db_dependency,
         )
 
     return {
-        "message": "Το επίσημο τεστ δημιουργήθηκε επιτυχώς και είναι πλέον ορατό στους φοιτητές!",
+        "message": "Το επίσημο τεστ δημιουργήθηκε επιτυχώς και είναι πλέον ορατό στους φοιτητές της τάξης σας!",
         "exercise_id": generated_exercise.id
     }
 
 
 @router.post("/code/test", status_code=status.HTTP_201_CREATED)
 async def generate_official_code_exercise(db: db_dependency,
-                                          professor: professor_dependency,
+                                          professor: assigned_professor_dependency,
                                           exercise_request: GenerateProfessorTest):
     try:
-        generated_exercise = generate_official_code_test(db, professor.id, exercise_request.keywords,
+        generated_exercise = generate_official_code_test(db, professor, exercise_request.keywords,
                                                          exercise_request.num_questions)
     except RuntimeError as e:
         raise HTTPException(
@@ -158,17 +165,48 @@ async def generate_official_code_exercise(db: db_dependency,
         )
 
     return {
-        "message": "Το επίσημο τεστ δημιουργήθηκε επιτυχώς και είναι πλέον ορατό στους φοιτητές!",
+        "message": "Το επίσημο τεστ δημιουργήθηκε επιτυχώς και είναι πλέον ορατό στους φοιτητές της τάξης σας!",
         "exercise_id": generated_exercise.id
     }
 
 
 @router.get("/professor/{exercise_id}", status_code=status.HTTP_200_OK, response_model=FullExerciseResponse)
 async def get_professor_exercise_details(db: db_dependency, professor: professor_dependency, exercise_id: int):
-    exercise_data = get_full_exercise(db, exercise_id, professor.id, is_professor=True)
+    exercise_data = get_full_exercise(db, exercise_id, professor, is_professor=True)
     if not exercise_data:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Η άσκηση δεν βρέθηκε."
         )
     return exercise_data
+
+
+@router.get("/professor/{exercise_id}/results", status_code=status.HTTP_200_OK,
+            response_model=ExerciseResultsResponse)
+async def get_exercise_results_endpoint(db: db_dependency, professor: assigned_professor_dependency,
+                                        exercise_id: int):
+    return get_exercise_results(db, professor, exercise_id)
+
+
+@router.get("/professor/{exercise_id}/results/{student_id}", status_code=status.HTTP_200_OK,
+            response_model=StudentAttemptResponse)
+async def get_student_attempt_endpoint(db: db_dependency, professor: assigned_professor_dependency,
+                                       exercise_id: int, student_id: int):
+    return get_student_attempt_details(db, professor, exercise_id, student_id)
+
+
+@router.patch("/{exercise_id}/share", status_code=status.HTTP_200_OK, response_model=ExerciseResponse)
+async def share_exercise(db: db_dependency, professor: professor_dependency, exercise_id: int,
+                         data: ShareExercise):
+    return set_exercise_shared(db, professor, exercise_id, data.shared)
+
+
+@router.post("/{exercise_id}/class", status_code=status.HTTP_204_NO_CONTENT)
+async def add_exercise_to_class(db: db_dependency, professor: assigned_professor_dependency, exercise_id: int):
+    add_shared_exercise_to_class(db, professor, exercise_id)
+
+
+@router.delete("/{exercise_id}/class", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_exercise_from_my_class(db: db_dependency, professor: assigned_professor_dependency,
+                                        exercise_id: int):
+    remove_exercise_from_class(db, professor, exercise_id)
